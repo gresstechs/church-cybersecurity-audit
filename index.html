@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Church Cybersecurity Self-Audit</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Reset & Base ───────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --green: #16a34a; --green-bg: #dcfce7; --green-light: #bbf7d0;
+      --red: #dc2626; --red-bg: #fee2e2; --red-light: #fecaca;
+      --yellow: #eab308; --yellow-bg: #fef9c3;
+      --navy: #0f172a; --navy-mid: #1e3a5f;
+      --slate-50: #f8fafc; --slate-100: #f1f5f9; --slate-200: #e2e8f0;
+      --slate-400: #94a3b8; --slate-500: #64748b; --slate-700: #334155;
+      --slate-900: #1e293b;
+      --radius: 14px;
+      --shadow-sm: 0 1px 4px rgba(0,0,0,.05);
+      --shadow-md: 0 4px 24px rgba(0,0,0,.08);
+      --shadow-lg: 0 8px 30px rgba(0,0,0,.12);
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--slate-50);
+      color: var(--slate-900);
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    a { color: var(--navy-mid); }
+
+    /* ── Animations ─────────────────────────────────────── */
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulseGreen {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(22,163,74,.3); }
+      50% { box-shadow: 0 0 0 8px rgba(22,163,74,0); }
+    }
+    @keyframes confettiFall {
+      0% { transform: translateY(-100vh) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+    }
+    .animate-in { animation: fadeInUp .5s ease both; }
+
+    /* ── Confetti ────────────────────────────────────────── */
+    .confetti-container {
+      position: fixed; inset: 0; pointer-events: none; z-index: 200; overflow: hidden;
+    }
+    .confetti-piece {
+      position: absolute; top: -20px;
+      animation: confettiFall linear forwards;
+    }
+
+    /* ── Header ─────────────────────────────────────────── */
+    header {
+      background: linear-gradient(135deg, var(--navy) 0%, var(--navy-mid) 100%);
+      color: #fff;
+      text-align: center;
+      padding: 2.5rem 1rem 3rem;
+      position: relative;
+      overflow: hidden;
+    }
+    header::after {
+      content: '';
+      position: absolute;
+      bottom: -2px; left: 0; right: 0;
+      height: 40px;
+      background: var(--slate-50);
+      border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+    }
+    header .shield { font-size: 3rem; margin-bottom: .5rem; }
+    header h1 {
+      font-size: clamp(1.4rem, 4vw, 2rem);
+      font-weight: 900; letter-spacing: -.03em;
+    }
+    header p { opacity: .7; font-size: .9rem; margin-top: .35rem; }
+
+    /* ── Nav Tabs ────────────────────────────────────────── */
+    .tabs {
+      max-width: 760px;
+      margin: -1rem auto 0;
+      display: flex;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+      position: relative;
+      z-index: 3;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: .85rem .5rem;
+      border: none; background: none;
+      font-family: inherit; font-weight: 600; font-size: .85rem;
+      color: var(--slate-500);
+      cursor: pointer;
+      transition: all .25s;
+      display: flex; align-items: center; justify-content: center; gap: .4rem;
+    }
+    .tab-btn:hover { color: var(--slate-900); background: var(--slate-100); }
+    .tab-btn.active {
+      color: #fff;
+      background: linear-gradient(135deg, var(--navy), var(--navy-mid));
+    }
+    .tab-btn .emoji { font-size: 1.1rem; }
+
+    /* ── Tab Panels ──────────────────────────────────────── */
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; animation: fadeInUp .35s ease; }
+
+    /* ── Score Banner ───────────────────────────────────── */
+    .score-banner {
+      max-width: 760px;
+      margin: 1.5rem auto 0;
+      background: #fff;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-md);
+      padding: 1.5rem 2rem;
+      display: flex; align-items: center; gap: 1.5rem;
+    }
+    .score-ring {
+      position: relative;
+      width: 100px; height: 100px; flex-shrink: 0;
+    }
+    .score-ring svg { transform: rotate(-90deg); }
+    .score-ring .bg  { stroke: var(--slate-200); }
+    .score-ring .fg  { transition: stroke-dashoffset .6s cubic-bezier(.4,0,.2,1), stroke .3s; stroke-linecap: round; }
+    .score-ring .label {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 1.5rem; color: var(--slate-900);
+    }
+    .score-meta { flex: 1; }
+    .score-meta h2 { font-size: 1.1rem; font-weight: 700; }
+    .score-meta p  { font-size: .82rem; color: var(--slate-500); margin-top: .15rem; }
+    .risk-badge {
+      display: inline-flex; align-items: center; gap: .3rem;
+      padding: .3rem .75rem;
+      border-radius: 999px;
+      font-size: .7rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .05em;
+      margin-top: .5rem;
+    }
+    .risk-badge.critical { background: var(--red-bg); color: var(--red); }
+    .risk-badge.warning  { background: var(--yellow-bg); color: var(--yellow); }
+    .risk-badge.good     { background: var(--green-bg); color: var(--green); }
+    .risk-badge.perfect  { background: var(--green-bg); color: var(--green); animation: pulseGreen 2s infinite; }
+
+    /* ── Main Container ─────────────────────────────────── */
+    .container {
+      max-width: 760px;
+      margin: 1.5rem auto 3rem;
+      padding: 0 1rem;
+    }
+
+    /* ── Category Header ────────────────────────────────── */
+    .category {
+      font-size: .72rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .08em;
+      color: var(--slate-400);
+      margin: 1.5rem 0 .6rem .25rem;
+      display: flex; align-items: center; gap: .5rem;
+    }
+    .category::after {
+      content: ''; flex: 1; height: 1px; background: var(--slate-200);
+    }
+
+    /* ── Checklist ───────────────────────────────────────── */
+    .checklist { display: flex; flex-direction: column; gap: .6rem; }
+    .checklist-item {
+      background: #fff;
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      display: flex; align-items: center; gap: 1rem;
+      box-shadow: var(--shadow-sm);
+      border-left: 4px solid var(--slate-200);
+      transition: all .3s ease;
+    }
+    .checklist-item:hover { box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+    .checklist-item.pass { border-left-color: var(--green); }
+    .checklist-item.fail { border-left-color: var(--red); }
+
+    .item-icon {
+      width: 36px; height: 36px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem; flex-shrink: 0;
+      background: var(--slate-100);
+      transition: background .3s;
+    }
+    .checklist-item.pass .item-icon { background: var(--green-bg); }
+    .checklist-item.fail .item-icon { background: var(--red-bg); }
+
+    .item-body { flex: 1; min-width: 0; }
+    .item-text { font-size: .9rem; font-weight: 600; line-height: 1.4; }
+    .item-rec {
+      font-size: .78rem; color: var(--slate-500);
+      margin-top: .3rem;
+      max-height: 0; overflow: hidden; opacity: 0;
+      transition: all .35s ease;
+    }
+    .checklist-item.fail .item-rec { max-height: 120px; opacity: 1; }
+    .item-rec .fix-tag {
+      display: inline-block;
+      background: var(--red-bg); color: var(--red);
+      padding: .1rem .45rem; border-radius: 4px;
+      font-size: .68rem; font-weight: 700; margin-right: .3rem;
+    }
+
+    /* Toggle */
+    .toggle-wrap { display: flex; align-items: center; gap: .5rem; flex-shrink: 0; }
+    .toggle { position: relative; width: 52px; height: 28px; flex-shrink: 0; }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .toggle .slider {
+      position: absolute; inset: 0;
+      background: var(--red); border-radius: 999px;
+      cursor: pointer; transition: background .3s;
+    }
+    .toggle .slider::before {
+      content: ''; position: absolute; left: 3px; top: 3px;
+      width: 22px; height: 22px;
+      background: #fff; border-radius: 50%;
+      transition: transform .3s cubic-bezier(.4,0,.2,1);
+      box-shadow: 0 1px 3px rgba(0,0,0,.15);
+    }
+    .toggle input:checked + .slider { background: var(--green); }
+    .toggle input:checked + .slider::before { transform: translateX(24px); }
+    .toggle-status {
+      font-size: .68rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .05em; width: 24px;
+    }
+    .toggle-status.yes { color: var(--green); }
+    .toggle-status.no  { color: var(--red); }
+
+    /* ── Form ────────────────────────────────────────────── */
+    .form-section {
+      background: #fff; border-radius: var(--radius);
+      padding: 2rem; margin-top: 1.5rem;
+      box-shadow: var(--shadow-sm);
+    }
+    .form-section h3 {
+      font-size: 1.1rem; font-weight: 700; margin-bottom: 1.25rem;
+      display: flex; align-items: center; gap: .5rem;
+    }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .form-grid .full { grid-column: 1 / -1; }
+    .field label {
+      display: block; font-size: .75rem; font-weight: 600;
+      color: var(--slate-500); margin-bottom: .35rem;
+      text-transform: uppercase; letter-spacing: .04em;
+    }
+    .field input {
+      width: 100%; padding: .7rem .9rem;
+      border: 1.5px solid var(--slate-200); border-radius: 10px;
+      font-size: .9rem; font-family: inherit;
+      transition: border-color .2s, box-shadow .2s;
+      background: var(--slate-50);
+    }
+    .field input:focus {
+      outline: none; border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59,130,246,.12);
+      background: #fff;
+    }
+    .btn-submit {
+      display: flex; align-items: center; justify-content: center; gap: .5rem;
+      width: 100%; margin-top: 1.5rem; padding: .9rem;
+      font-size: .95rem; font-weight: 700; font-family: inherit;
+      color: #fff;
+      background: linear-gradient(135deg, var(--navy-mid), var(--navy));
+      border: none; border-radius: 12px;
+      cursor: pointer; transition: opacity .2s, transform .15s;
+    }
+    .btn-submit:hover { opacity: .9; }
+    .btn-submit:active { transform: scale(.98); }
+    .btn-submit:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+    .btn-export {
+      display: flex; align-items: center; justify-content: center; gap: .5rem;
+      width: 100%; margin-top: .75rem; padding: .75rem;
+      font-size: .85rem; font-weight: 600; font-family: inherit;
+      color: var(--slate-700);
+      background: var(--slate-100); border: 1.5px solid var(--slate-200);
+      border-radius: 12px; cursor: pointer; transition: all .2s;
+    }
+    .btn-export:hover { background: var(--slate-200); }
+
+    /* ── History ─────────────────────────────────────────── */
+    .history-header {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem;
+    }
+    .history-header h3 { font-size: 1.1rem; font-weight: 700; }
+    .btn-refresh {
+      padding: .4rem .75rem; border: 1.5px solid var(--slate-200);
+      border-radius: 8px; background: #fff; font-family: inherit;
+      font-size: .8rem; font-weight: 600; cursor: pointer;
+      display: flex; align-items: center; gap: .3rem; transition: all .2s;
+    }
+    .btn-refresh:hover { background: var(--slate-100); }
+    .history-empty {
+      text-align: center; padding: 3rem 1rem; color: var(--slate-400);
+    }
+    .history-empty .big-icon { font-size: 2.5rem; margin-bottom: .5rem; }
+    .history-card {
+      background: #fff; border-radius: 12px;
+      padding: 1.15rem 1.35rem; margin-bottom: .6rem;
+      box-shadow: var(--shadow-sm);
+      display: flex; align-items: center; gap: 1rem;
+      animation: fadeInUp .35s ease both;
+    }
+    .history-score {
+      width: 50px; height: 50px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: .95rem; color: #fff; flex-shrink: 0;
+    }
+    .history-score.good { background: var(--green); }
+    .history-score.warn { background: var(--yellow); }
+    .history-score.bad  { background: var(--red); }
+    .history-info { flex: 1; min-width: 0; }
+    .history-info .church { font-weight: 700; font-size: .9rem; }
+    .history-info .meta { font-size: .78rem; color: var(--slate-500); }
+    .history-pills {
+      display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .35rem;
+    }
+    .history-pills .pill {
+      font-size: .6rem; font-weight: 700; padding: .15rem .4rem;
+      border-radius: 4px; text-transform: uppercase; letter-spacing: .03em;
+    }
+    .pill.y { background: var(--green-bg); color: var(--green); }
+    .pill.n { background: var(--red-bg); color: var(--red); }
+
+    /* ── Spinner ─────────────────────────────────────────── */
+    .spinner {
+      width: 24px; height: 24px;
+      border: 3px solid var(--slate-200); border-top-color: var(--navy);
+      border-radius: 50%;
+      animation: spin .6s linear infinite; margin: 2rem auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Toast ───────────────────────────────────────────── */
+    .toast {
+      position: fixed; bottom: 2rem; left: 50%;
+      transform: translateX(-50%) translateY(120%);
+      background: var(--navy); color: #fff;
+      padding: .85rem 1.75rem; border-radius: 12px;
+      font-size: .88rem; font-weight: 600;
+      box-shadow: var(--shadow-lg); z-index: 100;
+      opacity: 0; transition: transform .4s ease, opacity .4s ease;
+      max-width: 90vw; text-align: center;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    .toast.error { background: var(--red); }
+
+    /* ── Footer ──────────────────────────────────────────── */
+    footer {
+      text-align: center; padding: 2rem 1rem;
+      font-size: .78rem; color: var(--slate-400);
+    }
+    footer span { color: var(--red); }
+
+    /* ── Print ───────────────────────────────────────────── */
+    @media print {
+      header::after, .tabs, .form-section, .btn-export, footer, .toast, .confetti-container { display: none !important; }
+      body { background: #fff; }
+      .score-banner, .container { margin-top: .5rem; }
+      .checklist-item { page-break-inside: avoid; }
+    }
+
+    /* ── Responsive ──────────────────────────────────────── */
+    @media (max-width: 640px) {
+      .score-banner { flex-direction: column; text-align: center; padding: 1.25rem; }
+      .form-grid { grid-template-columns: 1fr; }
+      .form-grid .full { grid-column: auto; }
+      .checklist-item { padding: .85rem 1rem; gap: .65rem; }
+      .item-text { font-size: .85rem; }
+      .tab-btn { font-size: .75rem; padding: .7rem .3rem; }
+      .history-card { flex-direction: column; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="shield">🛡️</div>
+    <h1>Church Cybersecurity Self-Audit</h1>
+    <p>Assess your church's digital safety in minutes</p>
+  </header>
+
+  <!-- Tabs -->
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="audit"><span class="emoji">📋</span> Audit</button>
+    <button class="tab-btn" data-tab="history"><span class="emoji">📊</span> Audit History</button>
+  </nav>
+
+  <!-- ═══════ AUDIT TAB ═══════ -->
+  <div id="tab-audit" class="tab-panel active">
+    <div class="score-banner">
+      <div class="score-ring">
+        <svg width="100" height="100" viewBox="0 0 100 100">
+          <circle class="bg" cx="50" cy="50" r="42" fill="none" stroke-width="9"/>
+          <circle class="fg" id="scoreArc" cx="50" cy="50" r="42" fill="none" stroke-width="9"
+                  stroke-dasharray="263.89" stroke-dashoffset="263.89"/>
+        </svg>
+        <span class="label" id="scoreLabel">0/10</span>
+      </div>
+      <div class="score-meta">
+        <h2 id="scoreHeading">No items secured yet</h2>
+        <p id="scoreSubtext">Toggle each item to record your status</p>
+        <div class="risk-badge critical" id="riskBadge"><span>🔴</span> Critical Risk</div>
+      </div>
+    </div>
+
+    <div class="container">
+      <div class="checklist" id="checklist"></div>
+
+      <div class="form-section animate-in" style="animation-delay:.3s">
+        <h3>📤 Submit Your Audit</h3>
+        <div class="form-grid">
+          <div class="field full">
+            <label for="churchName">Church Name</label>
+            <input type="text" id="churchName" placeholder="e.g. Grace Community Church" required />
+          </div>
+          <div class="field">
+            <label for="submitterName">Submitter Name</label>
+            <input type="text" id="submitterName" placeholder="e.g. John Smith" required />
+          </div>
+          <div class="field">
+            <label for="auditDate">Date</label>
+            <input type="date" id="auditDate" required />
+          </div>
+        </div>
+        <button class="btn-submit" id="btnSubmit"><span>🚀</span> Submit Audit Results</button>
+        <button class="btn-export" onclick="window.print()"><span>🖨️</span> Print / Save as PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════ HISTORY TAB ═══════ -->
+  <div id="tab-history" class="tab-panel">
+    <div class="container" style="margin-top:1.5rem">
+      <div class="history-header">
+        <h3>📊 Audit History</h3>
+        <button class="btn-refresh" id="btnRefresh"><span>🔄</span> Refresh</button>
+      </div>
+      <div id="historyList"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+  <!-- Confetti -->
+  <div class="confetti-container" id="confettiContainer"></div>
+
+  <!-- Footer -->
+  <footer>Built with <span>♥</span> for churches · Powered by <a href="https://sheetninja.io" target="_blank">Sheet Ninja</a></footer>
+
+  <script>
+    // ── Data ───────────────────────────────────────────────
+    const CATEGORIES = [
+      {
+        name: '🔐 Authentication & Access',
+        items: [
+          { text: 'MFA (Multi-Factor Authentication) is enabled on all admin accounts', icon: '🔑', key: 'mfa_enabled',
+            rec: 'Enable MFA on Google Workspace, Microsoft 365, and all admin panels. Prefer an authenticator app over SMS.' },
+          { text: 'Pastor/leadership email accounts use official domain (not Gmail/Yahoo)', icon: '📧', key: 'official_email_domain',
+            rec: 'Set up a custom domain (e.g. pastor@yourchurch.org) via Google Workspace or Microsoft 365 (~$6/mo per user).' },
+          { text: 'Social media accounts have strong passwords and are managed by more than one person', icon: '📱', key: 'social_media_security',
+            rec: 'Use a free password manager (Bitwarden) and share access with at least 2 trusted admins.' }
+        ]
+      },
+      {
+        name: '🌐 Network Security',
+        items: [
+          { text: 'Church WiFi uses a strong, unique password', icon: '📡', key: 'wifi_strong_password',
+            rec: 'Use WPA3 if available. Password should be 12+ characters, not the church name. Rotate quarterly.' },
+          { text: 'Guest WiFi is separate from internal network', icon: '👥', key: 'guest_wifi_separate',
+            rec: 'Most modern routers support guest networks. Isolate guest traffic from staff devices and printers.' }
+        ]
+      },
+      {
+        name: '🧠 Awareness & Process',
+        items: [
+          { text: 'Staff can identify a phishing email', icon: '🎣', key: 'phishing_awareness',
+            rec: 'Run a 15-min training session. Free resources: Google Phishing Quiz, KnowBe4 free tools.' },
+          { text: 'A suspicious link/email reporting process exists', icon: '🚨', key: 'reporting_process',
+            rec: 'Create a simple process: "Forward suspicious emails to security@yourchurch.org" — post it visibly.' }
+        ]
+      },
+      {
+        name: '💾 Data Protection',
+        items: [
+          { text: 'Sensitive church data (finances, member records) is stored securely', icon: '🗄️', key: 'sensitive_data_secure',
+            rec: 'Use encrypted cloud storage (Google Drive, OneDrive). Never store financial data in shared spreadsheets without access controls.' },
+          { text: 'Devices used for church admin are password protected', icon: '💻', key: 'devices_protected',
+            rec: 'Enable screen lock on all laptops/tablets. Use PINs of 6+ digits. Enable "Find My Device" for remote wipe.' },
+          { text: 'A data backup process is in place', icon: '☁️', key: 'backup_process',
+            rec: 'Use automatic cloud backup (Google Drive, Backblaze). Test restoring a backup at least once a quarter.' }
+        ]
+      }
+    ];
+
+    const allItems = CATEGORIES.flatMap(c => c.items);
+    const TOTAL = allItems.length;
+    const CIRCUMFERENCE = 2 * Math.PI * 42;
+    let states = new Array(TOTAL).fill(false);
+
+    // ── Render Checklist ───────────────────────────────────
+    const checklistEl = document.getElementById('checklist');
+    let idx = 0;
+    CATEGORIES.forEach(cat => {
+      const catDiv = document.createElement('div');
+      catDiv.className = 'category';
+      catDiv.textContent = cat.name;
+      checklistEl.appendChild(catDiv);
+      cat.items.forEach(item => {
+        const i = idx++;
+        const div = document.createElement('div');
+        div.className = 'checklist-item fail animate-in';
+        div.style.animationDelay = `${i * .05}s`;
+        div.dataset.index = i;
+        div.innerHTML = `
+          <div class="item-icon">${item.icon}</div>
+          <div class="item-body">
+            <div class="item-text">${item.text}</div>
+            <div class="item-rec"><span class="fix-tag">💡 Fix</span> ${item.rec}</div>
+          </div>
+          <div class="toggle-wrap">
+            <label class="toggle"><input type="checkbox" data-index="${i}" /><span class="slider"></span></label>
+            <span class="toggle-status no">No</span>
+          </div>`;
+        checklistEl.appendChild(div);
+      });
+    });
+
+    // ── Toggle ─────────────────────────────────────────────
+    checklistEl.addEventListener('change', e => {
+      if (!e.target.matches('input[type="checkbox"]')) return;
+      const i = +e.target.dataset.index;
+      states[i] = e.target.checked;
+      const item = e.target.closest('.checklist-item');
+      const status = item.querySelector('.toggle-status');
+      item.classList.toggle('pass', states[i]);
+      item.classList.toggle('fail', !states[i]);
+      status.textContent = states[i] ? 'Yes' : 'No';
+      status.className = `toggle-status ${states[i] ? 'yes' : 'no'}`;
+      updateScore();
+    });
+
+    // ── Score ──────────────────────────────────────────────
+    let prevPassed = 0;
+    function updateScore() {
+      const passed = states.filter(Boolean).length;
+      const pct = passed / TOTAL;
+      const arc = document.getElementById('scoreArc');
+      arc.style.strokeDashoffset = CIRCUMFERENCE * (1 - pct);
+      arc.style.stroke = pct >= .7 ? 'var(--green)' : pct >= .4 ? 'var(--yellow)' : 'var(--red)';
+      document.getElementById('scoreLabel').textContent = `${passed}/${TOTAL}`;
+      const h = document.getElementById('scoreHeading');
+      const s = document.getElementById('scoreSubtext');
+      if (passed === TOTAL)       { h.textContent = '🎉 All items secured!'; s.textContent = 'Outstanding! Your church is well-protected.'; }
+      else if (passed === 0)      { h.textContent = 'No items secured yet'; s.textContent = 'Toggle each item to record your status'; }
+      else if (passed >= 7)       { h.textContent = `${passed} of ${TOTAL} items secured`; s.textContent = 'Almost there! Just a few items left.'; }
+      else                        { h.textContent = `${passed} of ${TOTAL} items secured`; s.textContent = 'Keep going — each toggle improves your posture.'; }
+
+      const badge = document.getElementById('riskBadge');
+      if (passed === TOTAL)  { badge.className = 'risk-badge perfect'; badge.innerHTML = '<span>✅</span> Fully Secured'; }
+      else if (pct >= .7)    { badge.className = 'risk-badge good';    badge.innerHTML = '<span>🟢</span> Low Risk'; }
+      else if (pct >= .4)    { badge.className = 'risk-badge warning'; badge.innerHTML = '<span>🟡</span> Moderate Risk'; }
+      else                   { badge.className = 'risk-badge critical';badge.innerHTML = '<span>🔴</span> Critical Risk'; }
+
+      if (passed === TOTAL && prevPassed !== TOTAL) launchConfetti();
+      prevPassed = passed;
+    }
+
+    // ── Confetti ───────────────────────────────────────────
+    function launchConfetti() {
+      const c = document.getElementById('confettiContainer');
+      const colors = ['#16a34a','#3b82f6','#eab308','#dc2626','#8b5cf6','#ec4899','#f97316'];
+      const shapes = ['■','●','▲','★','♦'];
+      for (let i = 0; i < 80; i++) {
+        const p = document.createElement('div');
+        p.className = 'confetti-piece';
+        p.textContent = shapes[Math.floor(Math.random() * shapes.length)];
+        p.style.cssText = `left:${Math.random()*100}vw;color:${colors[Math.floor(Math.random()*colors.length)]};font-size:${Math.random()*14+8}px;animation-duration:${Math.random()*2+2}s;animation-delay:${Math.random()*1.5}s`;
+        c.appendChild(p);
+      }
+      setTimeout(() => { c.innerHTML = ''; }, 5000);
+    }
+
+    // ── Tabs ───────────────────────────────────────────────
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
+        if (btn.dataset.tab === 'history') loadHistory();
+      });
+    });
+
+    // ── Date ───────────────────────────────────────────────
+    document.getElementById('auditDate').valueAsDate = new Date();
+
+    // ── Toast ──────────────────────────────────────────────
+    function showToast(msg, isError = false) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = `toast${isError ? ' error' : ''} show`;
+      setTimeout(() => t.classList.remove('show'), 4000);
+    }
+
+    // ── API ────────────────────────────────────────────────
+    const API = 'https://api.sheetninja.io/d31bb180bdd54bef82c0b9f525e80669/churchCybersecurityAuditResponses/sheet1';
+
+    // ── Submit ─────────────────────────────────────────────
+    document.getElementById('btnSubmit').addEventListener('click', async () => {
+      const churchName    = document.getElementById('churchName').value.trim();
+      const submitterName = document.getElementById('submitterName').value.trim();
+      const auditDate     = document.getElementById('auditDate').value;
+      if (!churchName || !submitterName || !auditDate) { showToast('Please fill in all fields.', true); return; }
+
+      const btn = document.getElementById('btnSubmit');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner" style="width:18px;height:18px;border-width:2px;margin:0"></span> Submitting…';
+
+      const payload = { church_name: churchName, submitter_name: submitterName, date: auditDate,
+        score: `${states.filter(Boolean).length}/${TOTAL}` };
+      allItems.forEach((item, i) => { payload[item.key] = states[i] ? 'Yes' : 'No'; });
+
+      try {
+        const res = await fetch(API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(data?.message || `HTTP ${res.status}`);
+        showToast('✅ Audit submitted successfully!');
+      } catch (err) {
+        console.error(err);
+        showToast(`❌ ${err.message}`, true);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>🚀</span> Submit Audit Results';
+      }
+    });
+
+    // ── History (reads FROM Sheet Ninja) ───────────────────
+    const FIELD_LABELS = {
+      mfa_enabled: 'MFA', official_email_domain: 'Domain Email', social_media_security: 'Social',
+      wifi_strong_password: 'WiFi PW', guest_wifi_separate: 'Guest WiFi',
+      phishing_awareness: 'Phishing', reporting_process: 'Reporting',
+      sensitive_data_secure: 'Data', devices_protected: 'Devices', backup_process: 'Backups'
+    };
+
+    async function loadHistory() {
+      const list = document.getElementById('historyList');
+      list.innerHTML = '<div class="spinner"></div>';
+      try {
+        const res = await fetch(API);
+        const json = await res.json();
+        const rows = json.data || [];
+        if (!rows.length) {
+          list.innerHTML = '<div class="history-empty"><div class="big-icon">📭</div><p><b>No audits submitted yet</b></p><p style="font-size:.82rem;margin-top:.25rem">Complete an audit to see it here</p></div>';
+          return;
+        }
+        list.innerHTML = '';
+        rows.slice().reverse().forEach((row, i) => {
+          const score = row.score || '?/?';
+          const num = parseInt(score);
+          const cls = num >= 7 ? 'good' : num >= 4 ? 'warn' : 'bad';
+          const pills = Object.keys(FIELD_LABELS).map(k => {
+            const v = (row[k] || '').toLowerCase() === 'yes';
+            return `<span class="pill ${v ? 'y' : 'n'}">${FIELD_LABELS[k]}</span>`;
+          }).join('');
+          const card = document.createElement('div');
+          card.className = 'history-card';
+          card.style.animationDelay = `${i * .05}s`;
+          card.innerHTML = `
+            <div class="history-score ${cls}">${score}</div>
+            <div class="history-info">
+              <div class="church">${row.church_name || 'Unknown'}</div>
+              <div class="meta">By ${row.submitter_name || '—'} · ${row.date || '—'}</div>
+              <div class="history-pills">${pills}</div>
+            </div>`;
+          list.appendChild(card);
+        });
+      } catch (err) {
+        console.error(err);
+        list.innerHTML = '<div class="history-empty"><div class="big-icon">⚠️</div><p>Could not load history</p></div>';
+      }
+    }
+    document.getElementById('btnRefresh').addEventListener('click', loadHistory);
+  </script>
+</body>
+</html>
